@@ -115,13 +115,23 @@ export async function prepareWorksheetFileUpload(file: File): Promise<PreparedUp
   };
 }
 
+function encodeUtf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 export function prepareDirectTextUpload(title: string, rawText: string): PreparedUploadPayload {
   const trimmed = rawText.trim();
   if (trimmed.length < 5) {
     throw new Error("변환할 학습지 지문이나 문항 내용을 5자 이상 입력해 주세요.");
   }
   const safeTitle = (title.trim() || "직접 입력 학습지").slice(0, 120);
-  const encoded = btoa(unescape(encodeURIComponent(trimmed.slice(0, 48_000))));
+  const encoded = encodeUtf8ToBase64(trimmed.slice(0, 48_000));
   return {
     name: `${safeTitle}.txt`,
     mimeType: "text/plain",

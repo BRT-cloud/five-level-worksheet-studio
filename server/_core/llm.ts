@@ -626,7 +626,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
 
     if (!response || !response.ok) {
       const status = response?.status ?? 502;
-      const body = response ? await response.text() : lastErrorDetail;
+      const body = response && !response.bodyUsed
+        ? await response.text()
+        : lastErrorDetail;
       let detail = body;
       try {
         const parsed = JSON.parse(body) as { error?: { message?: string } };
