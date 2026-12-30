@@ -104,6 +104,7 @@ export async function listStoredWorksheets(): Promise<StoredWorksheet[]> {
       const req = store.getAll();
       req.onsuccess = () => {
         const result = Array.isArray(req.result) ? (req.result as StoredWorksheet[]) : [];
+        db.close();
         if (result.length === 0) {
           const backup = readLocalBackup();
           resolve(sortWorksheetsDesc(backup));
@@ -111,8 +112,12 @@ export async function listStoredWorksheets(): Promise<StoredWorksheet[]> {
         }
         resolve(sortWorksheetsDesc(result));
       };
-      req.onerror = () => resolve(sortWorksheetsDesc(readLocalBackup()));
+      req.onerror = () => {
+        db.close();
+        resolve(sortWorksheetsDesc(readLocalBackup()));
+      };
     } catch {
+      db.close();
       resolve(sortWorksheetsDesc(readLocalBackup()));
     }
   });
@@ -147,9 +152,16 @@ export async function saveStoredWorksheet(worksheet: StoredWorksheet): Promise<S
       try {
         const tx = db.transaction(STORE_NAME, "readwrite");
         tx.objectStore(STORE_NAME).put(normalized);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve();
+        };
       } catch {
+        db.close();
         resolve();
       }
     });
@@ -168,9 +180,16 @@ export async function deleteStoredWorksheet(id: number): Promise<StoredWorksheet
       try {
         const tx = db.transaction(STORE_NAME, "readwrite");
         tx.objectStore(STORE_NAME).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve();
+        };
       } catch {
+        db.close();
         resolve();
       }
     });

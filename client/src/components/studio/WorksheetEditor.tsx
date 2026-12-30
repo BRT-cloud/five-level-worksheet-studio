@@ -109,6 +109,79 @@ export function WorksheetEditor({
     }
   }
 
+  function parseContentIntoDraft(draft: LevelDraft): LevelDraft {
+    const formattedFromQuestions =
+      draft.questions.length > 0
+        ? formatLevelContent({
+            instructions: draft.instructions,
+            questions: draft.questions,
+          })
+        : "";
+
+    // If document content still matches existing structured questions, keep metadata (types/answers) intact
+    if (draft.questions.length > 0 && draft.content.trim() === formattedFromQuestions.trim()) {
+      return draft;
+    }
+
+    const blocks = draft.content
+      .split(/\n{2,}/)
+      .map(block => block.trim())
+      .filter(Boolean);
+
+    let nextInstructions = draft.instructions;
+    const parsedQuestions: GeneratedQuestion[] = [];
+
+    blocks.forEach((block, index) => {
+      const match = block.match(/^(\d+)\.\s*([\s\S]+)$/);
+      if (match && match[2]) {
+        const existing = draft.questions[parsedQuestions.length];
+        parsedQuestions.push({
+          number: parsedQuestions.length + 1,
+          prompt: match[2].trim(),
+          type: existing?.type || "서술형",
+          answerGuide: existing?.answerGuide || "예시 정답 및 채점 기준을 입력하세요.",
+        });
+      } else if (index === 0 && parsedQuestions.length === 0) {
+        nextInstructions = block;
+      } else {
+        const existing = draft.questions[parsedQuestions.length];
+        parsedQuestions.push({
+          number: parsedQuestions.length + 1,
+          prompt: block,
+          type: existing?.type || "서술형",
+          answerGuide: existing?.answerGuide || "예시 정답 및 채점 기준을 입력하세요.",
+        });
+      }
+    });
+
+    if (parsedQuestions.length === 0) {
+      return draft;
+    }
+
+    return {
+      ...draft,
+      instructions: nextInstructions,
+      questions: parsedQuestions,
+    };
+  }
+
+  function handleToggleEditMode() {
+    if (editMode === "document") {
+      // Sync any manual document-mode edits into structured questions before switching
+      orderedLevels.forEach(level => {
+        const draft = drafts[level.id];
+        if (!draft) return;
+        const synced = parseContentIntoDraft(draft);
+        if (synced !== draft) {
+          onUpdateDraft(level.id, synced);
+        }
+      });
+      setEditMode("questions");
+    } else {
+      setEditMode("document");
+    }
+  }
+
   function syncDraftWithQuestions(
     draft: LevelDraft,
     nextQuestions: GeneratedQuestion[],
@@ -159,7 +232,7 @@ export function WorksheetEditor({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setEditMode(editMode === "document" ? "questions" : "document")}
+            onClick={handleToggleEditMode}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border-2 border-white bg-white/10 px-3.5 text-xs font-bold text-white transition hover:bg-white hover:text-black"
           >
             {editMode === "document" ? (
@@ -361,14 +434,17 @@ export function WorksheetEditor({
                 value={draft.learningGoal}
                 onChange={e => onUpdateDraft(level.id, { ...draft, learningGoal: e.target.value })}
                 rows={2}
-                className="w-full resize-y bg-transparent text-sm leading-6"
+                className="w-full resize-y bg-transparent text-sm leading-6 print:hidden"
                 aria-label={`${level.level} 학습 목표`}
               />
+              <p className="hidden whitespace-pre-wrap text-sm leading-6 print:block">
+                {draft.learningGoal}
+              </p>
             </section>
 
-            {editMode === "questions" && draft.questions.length > 0 ? (
+            {editMode === "questions" ? (
               <section className="mt-7 flex-1 space-y-4">
-                <div className="rounded-xl border-2 border-black bg-[#fff4ed] p-3">
+                <div className="rounded-xl border-2 border-black bg-[#fff4ed] p-3 print:hidden">
                   <label className="block text-xs font-bold">
                     학생 안내문 (지시문)
                     <input
@@ -384,10 +460,20 @@ export function WorksheetEditor({
                   </label>
                 </div>
 
+                <div className="hidden whitespace-pre-wrap text-base leading-8 print:block">
+                  {draft.content}
+                </div>
+
+                {draft.questions.length === 0 && (
+                  <div className="rounded-xl border-2 border-dashed border-black/40 bg-[#fffdf9] p-6 text-center text-sm text-black/60 print:hidden">
+                    등록된 문항 카드가 없습니다. 아래 버튼으로 새 문항을 추가해 보세요.
+                  </div>
+                )}
+
                 {draft.questions.map((question, qIndex) => (
                   <div
                     key={qIndex}
-                    className="rounded-xl border-2 border-black bg-white p-4 hard-shadow-sm"
+                    className="rounded-xl border-2 border-black bg-white p-4 hard-shadow-sm print:hidden"
                   >
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -509,9 +595,12 @@ export function WorksheetEditor({
                   value={draft.content}
                   onChange={e => onUpdateDraft(level.id, { ...draft, content: e.target.value })}
                   rows={24}
-                  className="min-h-[470px] w-full resize-y whitespace-pre-wrap bg-transparent text-base leading-8"
+                  className="min-h-[470px] w-full resize-y whitespace-pre-wrap bg-transparent text-base leading-8 print:hidden"
                   aria-label={`${level.level} 학생용 학습지`}
                 />
+                <div className="hidden whitespace-pre-wrap text-base leading-8 print:block">
+                  {draft.content}
+                </div>
               </section>
             )}
 
@@ -529,9 +618,12 @@ export function WorksheetEditor({
                 value={draft.answerGuide}
                 onChange={e => onUpdateDraft(level.id, { ...draft, answerGuide: e.target.value })}
                 rows={5}
-                className="mt-3 w-full resize-y bg-transparent text-sm leading-6"
+                className="mt-3 w-full resize-y bg-transparent text-sm leading-6 print:hidden"
                 aria-label={`${level.level} 교사용 정답 안내`}
               />
+              <div className="mt-3 hidden whitespace-pre-wrap text-sm leading-6 print:block">
+                {draft.answerGuide}
+              </div>
             </details>
 
             <footer className="editor-controls mt-6 grid gap-3 border-t-2 border-black pt-5 sm:grid-cols-[1fr_auto_auto_auto]">

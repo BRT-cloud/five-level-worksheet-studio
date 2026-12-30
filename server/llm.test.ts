@@ -135,6 +135,48 @@ describe("Gemini LLM adapter helpers", () => {
       ENV.aiApiKey = "";
     }
   });
+
+  it("surfaces the upstream Gemini error cleanly without double-reading response body when all failover models fail", async () => {
+    const originalAiApiKey = process.env.AI_API_KEY;
+    process.env.AI_API_KEY = "test-gemini-key";
+    const { ENV } = await import("./_core/env");
+    ENV.aiApiKey = "test-gemini-key";
+
+    const globalFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/v1beta/models?key=")) {
+        return new Response(JSON.stringify({ models: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({ error: { message: "All models overloaded" } }),
+        {
+          status: 503,
+          headers: { "content-type": "application/json" },
+        }
+      );
+    });
+    vi.stubGlobal("fetch", globalFetch);
+
+    try {
+      await expect(
+        invokeLLM({
+          messages: [{ role: "user", content: "테스트" }],
+          response_format: { type: "json_object" },
+        })
+      ).rejects.toThrow("Gemini API 오류 (503): All models overloaded");
+    } finally {
+      vi.unstubAllGlobals();
+      if (originalAiApiKey !== undefined) {
+        process.env.AI_API_KEY = originalAiApiKey;
+        ENV.aiApiKey = originalAiApiKey;
+      } else {
+        delete process.env.AI_API_KEY;
+        ENV.aiApiKey = "";
+      }
+    }
+  });
 });
 
 

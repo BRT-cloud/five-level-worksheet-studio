@@ -176,21 +176,47 @@ function WorksheetStudio() {
 
   useEffect(() => {
     void loadBrowserLibrary(location === "/library");
+    if (location === "/") {
+      setSelectedId(null);
+    }
   }, [loadBrowserLibrary, location]);
+
+  useEffect(() => {
+    const handleNewWorksheet = () => {
+      setSelectedId(null);
+      setLastErrorMessage(null);
+    };
+    const handleAfterPrint = () => {
+      setPrintLevel(null);
+    };
+    window.addEventListener("studio:new-worksheet", handleNewWorksheet);
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => {
+      window.removeEventListener("studio:new-worksheet", handleNewWorksheet);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, []);
 
   const selectedWorksheet = useMemo(
     () => library.find(item => item.id === selectedId) ?? null,
     [library, selectedId]
   );
 
+  const selectedWorksheetId = selectedWorksheet?.id ?? null;
+
   useEffect(() => {
-    if (!selectedWorksheet) return;
+    if (!selectedWorksheet) {
+      setDrafts({});
+      return;
+    }
     setDrafts(
       Object.fromEntries(
         selectedWorksheet.levels.map(level => [level.id, toLevelDraft(level)])
       )
     );
-  }, [selectedWorksheet]);
+    // Only reset all level drafts when switching to a different worksheet
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWorksheetId]);
 
   const generateMutation = trpc.worksheets.generate.useMutation({
     onSuccess: async worksheet => {

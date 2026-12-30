@@ -147,11 +147,11 @@ export function UploadPanel({
                 TXT
               </span>
             </div>
-            <Button className="mt-8 rounded-full border-2 border-black bg-black px-5 text-white hover:bg-black/80">
+            <span className="mt-8 inline-flex h-10 items-center justify-center rounded-full border-2 border-black bg-black px-5 text-sm font-medium text-white transition group-hover:bg-black/80">
               <Sparkles className="mr-2 size-4" />
               학습지 업로드하기
               <ArrowUpRight className="ml-1 size-4" />
-            </Button>
+            </span>
             <p className="mt-4 text-[11px] text-black/50">
               사진·스캔본 자동 압축 지원 · PDF, JPG, PNG, WEBP, TXT · 브라우저에 안전하게 자동 저장됩니다
             </p>

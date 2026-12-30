@@ -1,3 +1,9 @@
+if (process.argv.includes("--production")) {
+  process.env.NODE_ENV = "production";
+} else if (!process.env.NODE_ENV) {
+  process.env.NODE_ENV = "development";
+}
+
 const resolvedAiApiKey =
   process.env.AI_API_KEY?.trim() ||
   process.env.GEMINI_API_KEY?.trim() ||
